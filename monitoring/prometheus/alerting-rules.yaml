@@ -1,0 +1,74 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-custom-rules
+  namespace: monitoring
+data:
+  custom-rules.yaml: |
+    groups:
+      - name: cluster-health
+        interval: 30s
+        rules:
+          - alert: HighPodMemoryUsage
+            expr: |
+              (sum(container_memory_working_set_bytes{pod!=""}) by (pod, namespace) / 
+              sum(container_spec_memory_limit_bytes{pod!=""}) by (pod, namespace)) > 0.9
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "High memory usage detected in pod {{ $labels.pod }}"
+              description: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} is using {{ $value | humanizePercentage }} of its memory limit"
+          
+          - alert: HighNodeCPUUsage
+            expr: |
+              (100 - (avg by (instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)) > 80
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: "High CPU usage on node {{ $labels.instance }}"
+              description: "Node {{ $labels.instance }} CPU usage is {{ $value }}%"
+          
+          - alert: PodCrashLooping
+            expr: |
+              rate(kube_pod_container_status_restarts_total[15m]) > 0
+            for: 5m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Pod {{ $labels.pod }} is crash looping"
+              description: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} has restarted {{ $value }} times"
+          
+          - alert: DeploymentReplicasMismatch
+            expr: |
+              kube_deployment_spec_replicas != kube_deployment_status_replicas_available
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Deployment {{ $labels.deployment }} has mismatched replicas"
+              description: "Deployment {{ $labels.deployment }} desired replicas ({{ $value }}) doesn't match available replicas"
+      
+      - name: argocd-health
+        interval: 30s
+        rules:
+          - alert: ArgoCDSyncFailed
+            expr: |
+              argocd_app_sync_total{phase="Failed"} > 0
+            for: 5m
+            labels:
+              severity: critical
+            annotations:
+              summary: "ArgoCD sync failed for {{ $labels.name }}"
+              description: "Application {{ $labels.name }} sync has failed"
+          
+          - alert: ArgoCDAppOutOfSync
+            expr: |
+              argocd_app_info{sync_status="OutOfSync"} == 1
+            for: 15m
+            labels:
+              severity: warning
+            annotations:
+              summary: "ArgoCD application {{ $labels.name }} is out of sync"
+              description: "Application {{ $labels.name }} has been out of sync for more than 15 minutes"

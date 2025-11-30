@@ -1,0 +1,74 @@
+name: Disaster Recovery Test
+
+on:
+  schedule:
+    - cron: '0 0 1 * *'  # Monthly on 1st
+  workflow_dispatch:
+
+jobs:
+  dr-test:
+    name: Disaster Recovery Test
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+      
+      - name: Install Velero CLI
+        run: |
+          wget https://github.com/vmware-tanzu/velero/releases/download/v1.12.0/velero-v1.12.0-linux-amd64.tar.gz
+          tar -xvf velero-v1.12.0-linux-amd64.tar.gz
+          sudo mv velero-v1.12.0-linux-amd64/velero /usr/local/bin/
+      
+      - name: Update kubeconfig
+        run: |
+          aws eks update-kubeconfig --region us-east-1 --name production-cluster
+      
+      - name: Create test backup
+        run: |
+          velero backup create dr-test-$(date +%Y%m%d) \
+            --include-namespaces production \
+            --wait
+      
+      - name: Switch to DR cluster
+        run: |
+          aws eks update-kubeconfig --region us-west-2 --name dr-cluster
+      
+      - name: Test restore
+        run: |
+          velero restore create dr-test-restore \
+            --from-backup dr-test-$(date +%Y%m%d) \
+            --wait
+      
+      - name: Verify restore
+        run: |
+          kubectl get pods -n production
+          kubectl get svc -n production
+      
+      - name: Cleanup test resources
+        run: |
+          kubectl delete namespace production-dr-test || true
+          velero backup delete dr-test-$(date +%Y%m%d) --confirm
+      
+      - name: Create test report
+        if: always()
+        run: |
+          echo "# DR Test Report - $(date)" > dr-test-report.md
+          echo "" >> dr-test-report.md
+          echo "## Test Results" >> dr-test-report.md
+          echo "- Backup: ${{ job.status }}" >> dr-test-report.md
+          echo "- Restore: ${{ job.status }}" >> dr-test-report.md
+      
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dr-test-report
+          path: dr-test-report.md

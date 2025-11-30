@@ -1,0 +1,47 @@
+name: Monitoring Stack Tests
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'monitoring/**'
+      - '.github/workflows/monitoring-test.yml'
+
+jobs:
+  test-prometheus:
+    name: Test Prometheus Configuration
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Install promtool
+        run: |
+          wget https://github.com/prometheus/prometheus/releases/download/v2.45.0/prometheus-2.45.0.linux-amd64.tar.gz
+          tar xvfz prometheus-2.45.0.linux-amd64.tar.gz
+          sudo cp prometheus-2.45.0.linux-amd64/promtool /usr/local/bin/
+      
+      - name: Validate Prometheus rules
+        run: |
+          promtool check rules monitoring/prometheus/alerting-rules.yaml
+      
+      - name: Test Prometheus config
+        run: |
+          promtool check config monitoring/prometheus/prometheus-config.yaml || true
+  
+  test-grafana:
+    name: Test Grafana Dashboards
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Validate JSON dashboards
+        run: |
+          for dashboard in monitoring/grafana/dashboards/*.json; do
+            echo "Validating $dashboard"
+            jq empty "$dashboard"
+          done

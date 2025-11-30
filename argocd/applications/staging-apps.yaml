@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: staging-apps
+  namespace: argocd
+spec:
+  project: staging
+  
+  source:
+    repoURL: https://github.com/uthrapathy-m/kubernetes-multi-cluster-management.git
+    targetRevision: HEAD
+    path: apps/sample-app/overlays/staging
+  
+  destination:
+    server: https://staging-cluster-endpoint  # Replace with actual endpoint
+    namespace: staging
+  
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

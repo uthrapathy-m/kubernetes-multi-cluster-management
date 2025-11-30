@@ -1,0 +1,63 @@
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: daily-backup
+  namespace: velero
+spec:
+  schedule: "0 2 * * *"  # Daily at 2 AM
+  template:
+    includedNamespaces:
+    - production
+    - staging
+    - monitoring
+    - argocd
+    excludedResources:
+    - events
+    - events.events.k8s.io
+    - backups.velero.io
+    - restores.velero.io
+    ttl: 720h0m0s  # 30 days retention
+    snapshotVolumes: true
+    defaultVolumesToRestic: true
+    storageLocation: default
+---
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: hourly-production-backup
+  namespace: velero
+spec:
+  schedule: "0 * * * *"  # Every hour
+  template:
+    includedNamespaces:
+    - production
+    ttl: 168h0m0s  # 7 days retention
+    snapshotVolumes: true
+    defaultVolumesToRestic: true
+    storageLocation: default
+---
+apiVersion: velero.io/v1
+kind: BackupStorageLocation
+metadata:
+  name: default
+  namespace: velero
+spec:
+  provider: aws
+  objectStorage:
+    bucket: k8s-backup-velero-uthrapathy
+    prefix: velero
+  config:
+    region: us-east-1
+---
+apiVersion: velero.io/v1
+kind: BackupStorageLocation
+metadata:
+  name: dr-region
+  namespace: velero
+spec:
+  provider: aws
+  objectStorage:
+    bucket: k8s-backup-velero-uthrapathy-dr
+    prefix: velero
+  config:
+    region: us-west-2

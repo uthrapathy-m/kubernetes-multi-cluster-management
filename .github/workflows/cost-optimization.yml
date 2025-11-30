@@ -1,0 +1,52 @@
+name: Cloud Cost Optimization Check
+
+on:
+  schedule:
+    - cron: '0 0 * * 1'  # Weekly on Monday
+  workflow_dispatch:
+
+jobs:
+  cost-check:
+    name: AWS Cost Analysis
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+      
+      - name: Install dependencies
+        run: |
+          pip install boto3 pandas tabulate
+      
+      - name: Run cost analysis
+        run: |
+          python scripts/cost-analysis.py
+      
+      - name: Check for unused resources
+        run: |
+          # Check for unattached EBS volumes
+          echo "## Unattached EBS Volumes" >> cost-report.md
+          aws ec2 describe-volumes \
+            --filters Name=status,Values=available \
+            --query 'Volumes[*].[VolumeId,Size,VolumeType]' \
+            --output table >> cost-report.md
+          
+          # Check for unused EIPs
+          echo "## Unused Elastic IPs" >> cost-report.md
+          aws ec2 describe-addresses \
+            --filters Name=association-id,Values= \
+            --query 'Addresses[*].[PublicIp,AllocationId]' \
+            --output table >> cost-report.md
+      
+      - name: Upload cost report
+        uses: actions/upload-artifact@v4
+        with:
+          name: cost-report
+          path: cost-report.md

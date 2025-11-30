@@ -1,0 +1,176 @@
+{
+    "dashboard": {
+        "title": "ArgoCD Application Dashboard",
+        "tags": [
+            "argocd",
+            "gitops"
+        ],
+        "timezone": "browser",
+        "schemaVersion": 16,
+        "version": 0,
+        "refresh": "30s",
+        "panels": [
+            {
+                "id": 1,
+                "title": "Application Sync Status",
+                "type": "stat",
+                "gridPos": {
+                    "h": 6,
+                    "w": 8,
+                    "x": 0,
+                    "y": 0
+                },
+                "targets": [
+                    {
+                        "expr": "count(argocd_app_info{sync_status=\"Synced\"})",
+                        "legendFormat": "Synced",
+                        "refId": "A"
+                    },
+                    {
+                        "expr": "count(argocd_app_info{sync_status=\"OutOfSync\"})",
+                        "legendFormat": "Out of Sync",
+                        "refId": "B"
+                    }
+                ],
+                "fieldConfig": {
+                    "defaults": {
+                        "color": {
+                            "mode": "thresholds"
+                        },
+                        "thresholds": {
+                            "mode": "absolute",
+                            "steps": [
+                                {
+                                    "color": "green",
+                                    "value": null
+                                },
+                                {
+                                    "color": "red",
+                                    "value": 1
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            {
+                "id": 2,
+                "title": "Application Health Status",
+                "type": "stat",
+                "gridPos": {
+                    "h": 6,
+                    "w": 8,
+                    "x": 8,
+                    "y": 0
+                },
+                "targets": [
+                    {
+                        "expr": "count(argocd_app_info{health_status=\"Healthy\"})",
+                        "legendFormat": "Healthy",
+                        "refId": "A"
+                    },
+                    {
+                        "expr": "count(argocd_app_info{health_status=\"Degraded\"})",
+                        "legendFormat": "Degraded",
+                        "refId": "B"
+                    }
+                ]
+            },
+            {
+                "id": 3,
+                "title": "Sync Activity",
+                "type": "graph",
+                "gridPos": {
+                    "h": 8,
+                    "w": 24,
+                    "x": 0,
+                    "y": 6
+                },
+                "targets": [
+                    {
+                        "expr": "sum(rate(argocd_app_sync_total[5m])) by (phase)",
+                        "legendFormat": "{{phase}}",
+                        "refId": "A"
+                    }
+                ]
+            },
+            {
+                "id": 4,
+                "title": "Application List",
+                "type": "table",
+                "gridPos": {
+                    "h": 10,
+                    "w": 24,
+                    "x": 0,
+                    "y": 14
+                },
+                "targets": [
+                    {
+                        "expr": "argocd_app_info",
+                        "format": "table",
+                        "refId": "A"
+                    }
+                ],
+                "transformations": [
+                    {
+                        "id": "organize",
+                        "options": {
+                            "excludeByName": {
+                                "Time": true,
+                                "Value": true
+                            },
+                            "indexByName": {
+                                "name": 0,
+                                "namespace": 1,
+                                "project": 2,
+                                "sync_status": 3,
+                                "health_status": 4
+                            }
+                        }
+                    }
+                ]
+            },
+            {
+                "id": 5,
+                "title": "Failed Syncs (Last 24h)",
+                "type": "stat",
+                "gridPos": {
+                    "h": 6,
+                    "w": 8,
+                    "x": 16,
+                    "y": 0
+                },
+                "targets": [
+                    {
+                        "expr": "sum(increase(argocd_app_sync_total{phase=\"Failed\"}[24h]))",
+                        "refId": "A"
+                    }
+                ],
+                "fieldConfig": {
+                    "defaults": {
+                        "color": {
+                            "mode": "thresholds"
+                        },
+                        "thresholds": {
+                            "mode": "absolute",
+                            "steps": [
+                                {
+                                    "color": "green",
+                                    "value": null
+                                },
+                                {
+                                    "color": "yellow",
+                                    "value": 1
+                                },
+                                {
+                                    "color": "red",
+                                    "value": 5
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        ]
+    }
+}
